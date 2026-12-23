@@ -1494,8 +1494,8 @@ html.e39-entering footer{animation:k-site-in .55s cubic-bezier(.22,.9,.28,1) 1.2
 </div>
 <div class="bgimg" id="bgA" aria-hidden="true"></div><div class="bgimg" id="bgB" aria-hidden="true"></div><div class="veil" aria-hidden="true"></div>
 <header class="topnav"><a class="brand" href="#index">39 <span>WORKS</span></a>
-<nav id="tabs" aria-label="Site navigation"></nav><button type="button" class="tab-sound" id="tabSound" aria-pressed="false" aria-label="サウンドのオン・オフ" title="SOUND OFF"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true" focusable="false"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4z"/><path class="sp-waves" d="M15 9.5c1.4 1.5 1.4 3.5 0 5M17.6 7c2.6 2.8 2.6 7.2 0 10"/><path class="sp-slash" d="M5 5l14 14"/></svg></button><button type="button" class="tab-vol" id="volToggle" aria-expanded="false" aria-haspopup="true" aria-controls="soundPop" aria-label="音量を開く" title="VOLUME"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></button><div class="sound-pop" id="soundPop" role="dialog" aria-label="サウンド設定" hidden>
-<button type="button" class="sp-toggle" id="soundToggle" aria-pressed="false"><span class="sp-dot" aria-hidden="true"></span>SOUND<b id="soundState">OFF</b></button>
+<nav id="tabs" aria-label="Site navigation"></nav><button type="button" class="tab-sound is-on" id="tabSound" aria-pressed="true" aria-label="サウンドのオン・オフ" title="SOUND ON"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true" focusable="false"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4z"/><path class="sp-waves" d="M15 9.5c1.4 1.5 1.4 3.5 0 5M17.6 7c2.6 2.8 2.6 7.2 0 10"/><path class="sp-slash" d="M5 5l14 14"/></svg></button><button type="button" class="tab-vol" id="volToggle" aria-expanded="false" aria-haspopup="true" aria-controls="soundPop" aria-label="音量を開く" title="VOLUME"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></button><div class="sound-pop" id="soundPop" role="dialog" aria-label="サウンド設定" hidden>
+<button type="button" class="sp-toggle" id="soundToggle" aria-pressed="true"><span class="sp-dot" aria-hidden="true"></span>SOUND<b id="soundState">ON</b></button>
 <div class="sp-vol"><span class="sp-lab" aria-hidden="true">BGM</span><input type="range" class="sound-range" id="bgmVolume" min="0" max="100" step="1" value="30" aria-label="BGM音量"><span class="sp-pct" id="bgmVolPct" aria-hidden="true">30%</span></div>
 <div class="sp-vol"><span class="sp-lab" aria-hidden="true">SE</span><input type="range" class="sound-range" id="seVolume" min="0" max="100" step="1" value="50" aria-label="SE音量"><span class="sp-pct" id="seVolPct" aria-hidden="true">50%</span></div>
 </div></header>
@@ -1596,19 +1596,22 @@ var headerBtn=$("tabSound"),volBtn=$("volToggle"),pop=$("soundPop"),
  bgmVolEl=$("bgmVolume"),bgmVolPct=$("bgmVolPct"),
  seVolEl=$("seVolume"),seVolPct=$("seVolPct");
 if(!headerBtn||!volBtn||!pop||!toggleBtn||!bgmVolEl||!seVolEl)return;
-/* state: OFF by default on first access (BGM 30%, SE 50% when
-   switched on). A persisted choice wins on later visits. entered
-   is false while the opening overlay owns the screen: the BGM
+/* state: ON by default on first access (BGM 30%, SE 50%).
+   Only an explicit choice saved in the v2 format wins on later
+   visits: a pre-v2 stored OFF was auto-saved by the old
+   default-OFF build, so it is ignored once and migrated to ON.
+   entered is false while the opening overlay owns the screen: the BGM
    then starts only on entry, never behind the opening.
    openSong is the expanded image song, or null while the main
    BGM owns playback. */
-var currentId="main",soundOn=false,playing=false,
+var currentId="main",soundOn=true,playing=false,
  bgmVolume=.3,seVolume=.5,loop=true,pendingPos=0,openSong=null;
 var entered=!document.documentElement.classList.contains("e39-play");
 try{
  var saved=JSON.parse(localStorage.getItem(STORE_KEY)||"null");
  if(saved){
-  if(typeof saved.on==="boolean")soundOn=saved.on;
+  if(saved.v>=2&&saved.explicit===true&&
+     typeof saved.on==="boolean")soundOn=saved.on;
   if(typeof saved.bgmVolume==="number")
    bgmVolume=Math.min(1,Math.max(0,saved.bgmVolume));
   else if(typeof saved.volume==="number")
@@ -1635,6 +1638,7 @@ function position(){
  return ((pendingPos%d)+d)%d;}
 function save(){
  try{localStorage.setItem(STORE_KEY,JSON.stringify({
+  v:2,explicit:true,
   on:soundOn,bgmVolume:bgmVolume,seVolume:seVolume,
   volume:bgmVolume,
   pos:Math.round(position()*10)/10}));}catch(e){}}
