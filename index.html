@@ -2885,7 +2885,7 @@ const C=[
 [4,"kasuga","houjou","春日 駿介","かすが しゅんすけ","38歳","185cm","人間","若頭補佐"],
 [5,"kujou","houjou","九条 佑真","くじょう ゆうま","32歳","180cm","人間","本部長"],
 [8,"ark13","ark-00013","ARK-00013","","???","250cm","???","神遺物"],
-[9,"ashaal","ashaal","アシャール","","???","約195cm","不死鳥","シェフ"],
+[9,"ashaal","ashaal","アシャール","","???","195cm","不死鳥","シェフ"],
 [15,"belzebuth","aile-dechue","ベルゼビュート","","???","198cm","悪魔","蝿の王"],
 [23,"aznel","aile-dechue","アズネル","","???","210cm","悪魔？","偽りの悪魔"],
 [16,"asterio","asterio","アステリオ・ヴェルミリオン","","???","208cm","蜘蛛人","カジノディーラー"],
@@ -3333,7 +3333,7 @@ function renderSeries(s){const list=members(s.id),chatUrl=SERIES_CAVEDUCK[s.id]|
  <div class="${gridClass(list.length)}">${list.map(pcard).join("")}</div>`;
  initSeriesSwipe(prev,next);mountImageSongSlots();}
 
-/* big numeral, small unit: 186cm -> 186 + cm, 約195cm / 推定280cm ->
+/* big numeral, small unit: 186cm -> 186 + cm, 195cm / 推定280cm ->
    small prefix + numeral + cm, ??? stays as-is */
 const numHtml=v=>{const m=String(v).match(/^(約|推定)?(\d+)(.*)$/);
  if(!m)return esc(v);
