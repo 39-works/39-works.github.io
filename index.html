@@ -1517,9 +1517,9 @@ html.e39-entering footer{animation:k-site-in .55s cubic-bezier(.22,.9,.28,1) 1.2
    playback is attempted on load, and where the browser's autoplay
    policy blocks it the first interaction anywhere (except the
    sound controls themselves) starts it, the speaker showing ON
-   intent throughout. The main track is the quiet electronic menu
-   loop "Orbit Menu" (84bpm, 40.0s, bar-exact seamless loop
-   with the reverb tail folded in), embedded below as a data URI
+   intent throughout. The main track is the quiet electronic
+   menu loop "Orbit Menu" (40.0s, seamless loop), embedded
+   below as a data URI
    (the original MP3 bytes, unmodified) and played through
    WebAudio — decodeAudioData + AudioBufferSourceNode with
    loop=true — via the master gain. It loops forever: no seek
@@ -1601,7 +1601,7 @@ var startedAt=0,startOffset=0,raf=null,
 function track(){return TRACKS[currentId]||MAIN_TRACK;}
 function duration(){
  if(buffer&&buffer.duration>0)return buffer.duration;
- return track().duration||40;}
+ return track().duration||37.894739;}
 function position(){
  var d=duration();
  if(source&&ctx){
@@ -1622,7 +1622,27 @@ function build(){
  master=ctx.createGain();master.gain.value=0;
  var comp=ctx.createDynamicsCompressor();
  master.connect(comp);comp.connect(ctx.destination);
+ /* iOS can park the context in "suspended"/"interrupted" after
+    playback has nominally started (autoplay policy, a call, the
+    opening's own SFX context): while the speaker shows ON and no
+    image song owns playback, stay armed so the next tap anywhere
+    resumes it instead of leaving silent "playing" BGM behind */
+ ctx.onstatechange=function(){
+  if(ctx.state==="running"&&playing)disarmFirstInteraction();
+  else if(soundOn&&playing&&!openSong)armFirstInteraction();};
  return true;}
+/* preload + decode the BGM buffer ahead of any gesture (the
+   opening calls this while it plays, well before TAP TO BREAK):
+   decoding works on a suspended context and makes no sound, so
+   the break/skip tap can start the source synchronously inside
+   its own gesture instead of waiting on a decode. Safe to call
+   with the speaker OFF — nothing plays until play() is asked. */
+function preload(){
+ try{
+  if(!ctx&&!build())return false;
+  if(!buffer&&!decodeFailed)decodeBuffer();
+  return true;
+ }catch(e){return false;}}
 function decodeBuffer(){
  if(buffer)return Promise.resolve(buffer);
  if(decodePromise)return decodePromise;
@@ -1688,6 +1708,20 @@ function ui(){
  volEl.value=String(Math.round(volume*100));
  volEl.style.setProperty("--p",(volume*100)+"%");
  if(volPct)volPct.textContent=Math.round(volume*100)+"%";}
+function beginPlayback(token){
+ if(token!==pauseToken||openSong||!buffer)return;
+ soundOn=true;playing=true;
+ /* a source still alive here is mid fade-out from a pause a
+    moment ago: keep it (and its position), just fade back up */
+ if(!source)startSource(pendingPos);
+ fadeMaster(gainTarget(),.9);
+ ui();save();
+ if(!raf)raf=requestAnimationFrame(draw);
+ /* only a running context counts as unlocked: a source started
+    on a suspended/interrupted context is silent until a gesture
+    resumes it, so stay armed for that tap (see armFirstInteraction) */
+ if(ctx.state==="running")disarmFirstInteraction();
+ else armFirstInteraction();}
 function play(){
  if(openSong)return; /* BGM never overlaps the image-song embed */
  pauseToken++;var token=pauseToken;
@@ -1695,41 +1729,49 @@ function play(){
   if(!ctx&&!build()){toggleBtn.disabled=true;
    toggleBtn.setAttribute("aria-label","BGMは利用できません");return;}
   /* decode up front — it works while the context is still
-     suspended under autoplay policy — so the first tap (opening
-     TAP TO BREAK / SKIP, or anywhere) starts without a gap */
+     suspended under autoplay policy, and preload() has usually
+     finished it during the opening — so the break/skip tap can
+     start the source synchronously, inside its own gesture */
   if(!buffer&&!decodeFailed)decodeBuffer();
-  var begin=function(){
-   if(token!==pauseToken||openSong)return;
-   soundOn=true;disarmFirstInteraction();
-   if(decodeFailed){playing=false;ui();save();return;}
-   if(!buffer){
-    playing=false;ui();save();
-    decodeBuffer().then(function(){
-     if(token===pauseToken&&soundOn&&!openSong)begin();
-    }).catch(function(){
-     if(token===pauseToken){playing=false;ui();save();}});
-    return;}
-   playing=true;
-   /* a source still alive here is mid fade-out from a pause a
-      moment ago: keep it (and its position), just fade back up */
-   if(!source)startSource(pendingPos);
-   fadeMaster(gainTarget(),.9);
-   ui();save();
-   if(!raf)raf=requestAnimationFrame(draw);};
-  if(ctx.state==="suspended"){
-   var pr2=ctx.resume();
-   if(pr2&&pr2.then)pr2.then(function(){
-    /* autoplay policy may leave the context suspended even after
-       resume() resolves: stay armed for the first interaction */
-    if(ctx.state==="running")begin();else armFirstInteraction();
-   }).catch(function(){armFirstInteraction();});
-   else begin();
-  }else begin();
+  /* resume synchronously in the caller's gesture (TAP TO BREAK /
+     SKIP / Enter / Space / speaker tap), never deferred behind a
+     promise: on iOS the unlock only counts inside the handler.
+     Harmless when already running or when this is the load-time
+     autoplay attempt, which simply stays suspended and armed. */
+  var resumePromise=null;
+  if(ctx.state!=="running"){
+   try{resumePromise=ctx.resume();}catch(e){}}
+  soundOn=true;
+  if(decodeFailed){playing=false;ui();save();return;}
+  if(!buffer){
+   /* buffer still decoding (an instant SKIP): the context was
+      resumed in this gesture above, so starting the source when
+      the decode lands still sounds; stay armed meanwhile */
+   playing=false;ui();save();armFirstInteraction();
+   decodeBuffer().then(function(){
+    if(token===pauseToken&&soundOn)beginPlayback(token);
+   }).catch(function(){
+    if(token===pauseToken){playing=false;ui();save();}});
+   return;}
+  /* start the source NOW, in this gesture, even if the context
+     is still suspended: its clock is frozen, so playback begins
+     the moment resume() takes effect instead of being lost.
+     Idempotent when already playing — beginPlayback keeps the
+     live source and position, this call only re-resumes. */
+  beginPlayback(token);
+  if(resumePromise&&resumePromise.then)
+   resumePromise.then(function(){
+    if(token!==pauseToken)return;
+    if(ctx.state==="running"&&playing)disarmFirstInteraction();
+    else if(soundOn&&!openSong)armFirstInteraction();
+   }).catch(function(){
+    if(token===pauseToken&&soundOn&&!openSong)
+     armFirstInteraction();});
  }catch(e){toggleBtn.disabled=true;
   toggleBtn.setAttribute("aria-label","BGMは利用できません");}}
 function pause(turnOff){
  pauseToken++;var token=pauseToken;
- playing=false;
+ playing=false;disarmFirstInteraction();
  if(turnOff)soundOn=false;
  fadeMaster(0,.35);
  setTimeout(function(){
@@ -1739,6 +1781,7 @@ function pause(turnOff){
  ui();save();draw();}
 function endTrack(){
  playing=false;soundOn=false;pendingPos=0;
+ disarmFirstInteraction();
  fadeMaster(0,.3);ui();save();}
 function seekTo(pos){
  var d=duration();
@@ -1909,16 +1952,23 @@ function closeImageSong(resume){
  for(var i=0;i<frames.length;i++)frames[i].textContent="";
  syncSlots();
  if(resume&&soundOn)play();else ui();}
-/* autoplay fallback: the first interaction anywhere starts the
-   BGM while the speaker shows ON intent. The sound controls and
-   the image-song key are excluded — their own taps decide. */
+/* autoplay / unlock fallback: while the speaker shows ON intent
+   but the BGM is not yet audible — never started, still decoding,
+   or started on a context iOS left suspended/interrupted — the
+   next interaction anywhere resumes/starts it inside that
+   gesture. The listener stays armed until playback is running
+   (beginPlayback / ctx.onstatechange disarm it), so the first
+   tap on INDEX after the opening always unlocks it; it has no
+   visible UI. The sound controls and the image-song key are
+   excluded — their own taps decide. */
 var armHandler=null;
 function armFirstInteraction(){
- if(armHandler||playing||!soundOn)return;
+ if(armHandler||!soundOn||openSong)return;
+ if(playing&&ctx&&ctx.state==="running")return;
  armHandler=function(e){
   if(e.target&&e.target.closest&&
      e.target.closest("#tabSound,#volToggle,#soundPop,.img-song-btn"))return;
-  if(soundOn&&!playing&&!openSong)play();};
+  if(soundOn&&!openSong)play();};
  addEventListener("pointerdown",armHandler,true);
  addEventListener("keydown",armHandler,true);}
 function disarmFirstInteraction(){
@@ -1976,10 +2026,10 @@ addEventListener("hashchange",function(){
  if(popOpen)setPop(false);
  if(openSong&&contextSong()!==openSong)closeImageSong(true);});
 addEventListener("beforeunload",save);
-ui();
+ui();preload();
 if(soundOn){armFirstInteraction();play();}
 window.__soundSystem={
- play:play,pause:function(){pause(true);},
+ play:play,preload:preload,pause:function(){pause(true);},
  toggleSound:toggleSound,
  seekTo:seekTo,
  setVolume:function(v){volume=Math.min(1,Math.max(0,v));
@@ -2012,7 +2062,8 @@ window.__soundSystem={
   duration:duration(),position:position(),
   volume:volume,gain:master?master.gain.value:null,
   loop:loop,sourceLoop:source?source.loop:null,
-  sourceActive:!!source,decodeFailed:decodeFailed,
+  sourceActive:!!source,bufferReady:!!buffer,
+   unlockArmed:!!armHandler,decodeFailed:decodeFailed,
   imageSongOpen:!!openSong};}};
 /* legacy handle name, kept for existing checks */
 window.__footPlayer={
@@ -3938,7 +3989,7 @@ addEventListener("hashchange",render);render();
    Space breaks while waiting, Esc skips, reduced-motion gets a
    static logo + TAP TO BREAK. SFX follow the header speaker
    ON/OFF; no audio before a user gesture (the break/skip tap
-   starts the BGM and the low mineral shatter/entry sounds;
+   starts the BGM and the glass shatter/entry sounds;
    boot/loading/error sounds only if audio is already unlocked).
    Every exit path removes the overlay, the scroll lock, the
    canvas and the listeners. */
@@ -3965,7 +4016,12 @@ function kSoundOn(){
  return !!(window.__soundSystem&&__soundSystem.soundOn);}
 var soundOn=kSoundOn(); /* primitives check this; synced to the speaker below */
   function ensureAudio() {
-    if (audio) { if (audio.ctx.state === "suspended") audio.ctx.resume(); return; }
+    if (audio) {
+      if (audio.ctx.state !== "running") {
+        try { var rp = audio.ctx.resume(); if (rp && rp.catch) rp.catch(function () {}); } catch (e) {}
+      }
+      return;
+    }
     var AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     var ctx = new AC();
@@ -3973,6 +4029,9 @@ var soundOn=kSoundOn(); /* primitives check this; synced to the speaker below */
     master.gain.value = 0.5;
     master.connect(ctx.destination);
     audio = { ctx: ctx, master: master };
+    if (ctx.state !== "running") {
+      try { var rp2 = ctx.resume(); if (rp2 && rp2.catch) rp2.catch(function () {}); } catch (e) {}
+    }
   }
   function tone(freq, dur, type, vol, when, slideTo) {
     if (!soundOn || !audio) return;
@@ -4035,11 +4094,13 @@ var soundOn=kSoundOn(); /* primitives check this; synced to the speaker below */
     kSubTone(69, 0.34, vol, when, 39, 0.014);
     kAir(0.16, vol * 0.32, 520, 210, when, 0.18);
   }
-  /* mineral crunch: raw noise through two cascaded lowpasses, so
-     the grit lives in the mid-low band and nothing bright or
-     glassy survives above the cutoff. Fast attack, exponential
-     decay; cutoff may sweep down as the break settles. */
-  function kCrunch(dur, vol, f0, when, f1) {
+  /* glass break primitives, replacing the old low stone crunch:
+     bandpassed noise for the shard burst (the band keeps it glassy
+     without a piercing top end — nothing here is centred above
+     ~4.2kHz) and short inharmonic sine partials for the tinkling
+     fragments. Levels sit around the old shatter's, so the break
+     reads clearly over the BGM fade-in without startling. */
+  function kGlassNoise(dur, vol, freq, when, sweepTo) {
     if (!soundOn || !audio) return;
     var ctx = audio.ctx, t0 = ctx.currentTime + (when || 0);
     var len = Math.max(1, (ctx.sampleRate * dur) | 0);
@@ -4047,20 +4108,43 @@ var soundOn=kSoundOn(); /* primitives check this; synced to the speaker below */
     var ch = buf.getChannelData(0);
     for (var n = 0; n < len; n++) ch[n] = Math.random() * 2 - 1;
     var src = ctx.createBufferSource(); src.buffer = buf;
-    var fA = ctx.createBiquadFilter(); fA.type = "lowpass"; fA.Q.value = 0.5;
-    var fB = ctx.createBiquadFilter(); fB.type = "lowpass"; fB.Q.value = 0.5;
-    fA.frequency.setValueAtTime(f0, t0);
-    fB.frequency.setValueAtTime(f0, t0);
-    if (f1) {
-      fA.frequency.exponentialRampToValueAtTime(Math.max(60, f1), t0 + dur);
-      fB.frequency.exponentialRampToValueAtTime(Math.max(60, f1), t0 + dur);
-    }
+    var f = ctx.createBiquadFilter(); f.type = "bandpass"; f.Q.value = 0.9;
+    f.frequency.setValueAtTime(freq, t0);
+    if (sweepTo) f.frequency.exponentialRampToValueAtTime(sweepTo, t0 + dur);
     var g = ctx.createGain();
     g.gain.setValueAtTime(0.0001, t0);
-    g.gain.exponentialRampToValueAtTime(vol, t0 + 0.005);
+    g.gain.exponentialRampToValueAtTime(vol, t0 + 0.004);
     g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-    src.connect(fA); fA.connect(fB); fB.connect(g); g.connect(audio.master);
+    src.connect(f); f.connect(g); g.connect(audio.master);
     src.start(t0); src.stop(t0 + dur + 0.05);
+  }
+  /* one glass fragment ringing: fundamental plus two inharmonic
+     partials (glass modes sit near 1 : 2.32 : 4.25), each decaying
+     faster than the last; partials above ~6.8kHz are dropped so
+     the tinkle stays bright but never shrill */
+  function kGlassTinkle(freq, vol, when, dur) {
+    if (!soundOn || !audio) return;
+    var ctx = audio.ctx, t0 = ctx.currentTime + (when || 0);
+    var ratios = [1, 2.32, 4.25], gains = [1, 0.4, 0.15];
+    for (var i = 0; i < ratios.length; i++) {
+      var pf = freq * ratios[i];
+      if (pf > 6800) continue;
+      var pd = dur * (i === 0 ? 1 : i === 1 ? 0.55 : 0.3);
+      var o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = "sine";
+      o.frequency.setValueAtTime(pf, t0);
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(vol * gains[i], t0 + 0.003);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + pd);
+      o.connect(g); g.connect(audio.master);
+      o.start(t0); o.stop(t0 + pd + 0.05);
+    }
+  }
+  /* a single sharp crack snap: the noise transient plus a brief
+     ringing fragment underneath it */
+  function kGlassSnap(vol, when, freq) {
+    kGlassNoise(0.05, vol, freq, when, freq * 0.72);
+    kGlassTinkle(freq * 0.58, vol * 0.22, when, 0.16);
   }
   var sfx = {
     kBoot: function () {
@@ -4091,31 +4175,49 @@ var soundOn=kSoundOn(); /* primitives check this; synced to the speaker below */
       kAir(0.2, 0.007, 560, 230, 0, 0.15);
     },
     kCrack: function () {
-      /* four low stone-crunch snaps racing out from the tap,
-         cutoff sinking as the cracks spread; a faint low body
-         under the first snap */
-      kCrunch(0.07, 0.046, 1500, 0, 900);
-      kSubTone(118, 0.18, 0.011, 0, 72, 0.010);
-      kCrunch(0.06, 0.038, 1250, 0.07, 780);
-      kCrunch(0.08, 0.042, 1050, 0.15, 640);
-      kCrunch(0.06, 0.030, 900, 0.24, 560);
+      /* the tap itself: one sharp glass crack snap, then smaller
+         snaps racing outward as the cracks spread, centre sinking
+         as they go; a few tiny fragments already tinkling loose
+         and a faint low body so the tap still lands on a phone
+         speaker */
+      kGlassSnap(0.055, 0, 3600);
+      kSubTone(138, 0.14, 0.008, 0, 88, 0.010);
+      kGlassSnap(0.040, 0.055, 2950);
+      kGlassSnap(0.034, 0.125, 2450);
+      kGlassSnap(0.026, 0.20, 2050);
+      for (var i = 0; i < 3; i++) {
+        kGlassTinkle(2100 + Math.random() * 1700,
+                     0.005 + Math.random() * 0.004,
+                     0.03 + i * 0.07 + Math.random() * 0.04,
+                     0.22 + Math.random() * 0.18);
+      }
     },
     kShatter: function () {
-      /* collapse: lowpassed crunch sweeping down into the floor,
-         deep thud body, then low stone partials and settling
-         grit where the glass tinkles used to be */
-      kCrunch(0.75, 0.072, 1600, 0, 380);
-      kCrunch(0.30, 0.046, 1100, 0, 500);
-      kThump(0.045, 0);
-      kSubTone(98, 0.5, 0.016, 0, 55, 0.020);
-      for (var i = 0; i < 7; i++) {
-        var f = 320 + Math.random() * 520;
-        tone(f, 0.14 + Math.random() * 0.18, "sine",
-             0.008, 0.03 + i * 0.055 + Math.random() * 0.04, f * 0.82);
+      /* collapse: a glass shard burst — layered bandpassed noise
+         sweeping down as the pane gives way, one brighter edge on
+         top, a soft low thud for weight — then fragments tinkling
+         as they scatter, and a few delayed small tinkles as the
+         last shards fall and settle through the entry */
+      kGlassNoise(0.30, 0.058, 3200, 0, 1750);
+      kGlassNoise(0.42, 0.042, 2350, 0.03, 1450);
+      kGlassNoise(0.16, 0.028, 4100, 0.01, 2600);
+      kThump(0.020, 0);
+      for (var i = 0; i < 14; i++) {
+        var delay = Math.pow(Math.random(), 1.6) * 0.55;
+        kGlassTinkle(1500 + Math.random() * 2700,
+                     0.013 - delay * 0.012 + Math.random() * 0.003,
+                     delay,
+                     0.28 + Math.random() * 0.42);
       }
-      for (var j = 0; j < 4; j++) {
-        kCrunch(0.05, 0.015, 820, 0.08 + j * 0.11 + Math.random() * 0.05, 430);
+      for (var j = 0; j < 7; j++) {
+        kGlassTinkle(1300 + Math.random() * 1900,
+                     0.004 + Math.random() * 0.004,
+                     0.48 + j * 0.11 + Math.random() * 0.08,
+                     0.3 + Math.random() * 0.35);
       }
+      kGlassNoise(0.04, 0.016, 3000, 0.52, 2100);
+      kGlassNoise(0.04, 0.013, 2650, 0.78, 1900);
+      kGlassNoise(0.035, 0.010, 3400, 1.04, 2300);
     },
     kWhoosh: function () {
       /* phase 07: deep air moving past, sub settling downward —
@@ -4125,13 +4227,24 @@ var soundOn=kSoundOn(); /* primitives check this; synced to the speaker below */
       kAir(0.9, 0.004, 900, 420, 0.18, 0.5);
     }
   };
-  /* a user gesture (break / skip / key): unlock SFX and start the
-     BGM if the speaker is ON. Speaker OFF: no SFX, no BGM. */
+  /* a user gesture (break / skip / Enter / Space): unlock SFX and
+     start the BGM if the speaker is ON, synchronously inside this
+     handler — play() resumes the BGM context and starts its
+     (pre-decoded) source in the same gesture, and is idempotent
+     when a source already exists on a suspended context, so it
+     is called unconditionally rather than only when not playing.
+     Speaker OFF: no SFX, no BGM, nothing is unlocked. */
   function gestureAudio(){
-    if(!kSoundOn())return;
+    soundOn=kSoundOn();
+    if(!soundOn)return;
+    if(window.__soundSystem)__soundSystem.play();
     ensureAudio();
-    if(window.__soundSystem&&!__soundSystem.playing)__soundSystem.play();
   }
+  /* preload + decode the BGM buffer while the opening plays, well
+     before TAP TO BREAK, so the tap never waits on a decode.
+     Silent even with the speaker OFF; playback still only ever
+     starts from a gesture above. */
+  if(window.__soundSystem&&__soundSystem.preload)__soundSystem.preload();
   /* primitives consult soundOn; keep it synced to the speaker */
   var soundSync=setInterval(function(){soundOn=kSoundOn();},250);
   /* film grain: pre-rendered near-black/near-white speck frames */
