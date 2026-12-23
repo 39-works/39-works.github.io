@@ -165,7 +165,7 @@ transition:border-color .9s ease,background-color .9s ease}
 .mast-meta{display:flex;justify-content:flex-start;align-items:baseline}
 .mast::before{content:"CHARACTER ARCHIVE";position:absolute;top:62px;left:-4px;white-space:nowrap;pointer-events:none;
 font-family:var(--poster);font-style:italic;font-weight:900;font-size:clamp(38px,6vw,64px);letter-spacing:.01em;line-height:1;
-color:transparent;-webkit-text-stroke:1px rgba(236,231,219,.06)}
+color:transparent;-webkit-text-stroke:1px rgba(236,231,219,.06);transform:translateX(var(--par-mast,0px))}
 .mast::after{content:"";position:absolute;top:56px;right:0;width:30%;height:96px;pointer-events:none;
 background-image:linear-gradient(rgba(236,231,219,.06) 1px,transparent 1px),linear-gradient(90deg,rgba(236,231,219,.06) 1px,transparent 1px);
 background-size:30px 30px;-webkit-mask-image:linear-gradient(270deg,#000 30%,transparent);mask-image:linear-gradient(270deg,#000 30%,transparent)}
@@ -188,7 +188,7 @@ h2.sec .series-toggle-meta small{font-size:10px;letter-spacing:.3em}
 h2.sec:has(>.series-toggle){align-items:center;margin-bottom:0;
 padding-top:14px;padding-bottom:14px}
 
-/* All Series disclosure: the ring is the primary selector, so the full
+/* All Series disclosure: the cover flow is the primary selector, so the full
    title-card grid starts folded away under its heading. The whole heading
    row is the toggle; the square mark carries + (closed) / − (open). */
 .series-toggle{flex:1;min-width:0;min-height:44px;display:flex;align-items:center;justify-content:space-between;gap:18px;
@@ -214,36 +214,73 @@ transition:grid-template-rows .55s cubic-bezier(.22,1,.36,1),opacity .4s ease .0
 @media(prefers-reduced-motion:reduce){
  .series-fold,.series-fold.open,.series-toggle .fold-mark::before,.series-toggle .fold-mark::after{transition:none}}
 
-/* ===== 3D ring series selector ===== */
+/* ===== Cover Flow series selector (trial: replaces the 3D ring) =====
+   Centre card front-facing and large, neighbours angled in rotateY
+   toward the centre and progressively smaller/dimmer with distance.
+   Cards sit slightly above a faint accent gloss pool with a short,
+   heavily faded reflection — a floor, not a mirror. No floor line:
+   a straight hairline read as a stray underline under the angled
+   side cards. */
 .ring-sec{margin-top:0}
-.stage{position:relative;height:min(424px,52vh);min-height:336px;overflow:hidden;perspective:1200px;
-touch-action:pan-y;cursor:grab;user-select:none;-webkit-user-select:none;outline-offset:-2px}
+.stage{position:relative;height:min(424px,52vh);min-height:336px;overflow:hidden;perspective:1100px;
+touch-action:pan-y;overscroll-behavior-x:contain;cursor:grab;user-select:none;-webkit-user-select:none;outline-offset:-2px}
 .stage.grabbing{cursor:grabbing}
-.stage::before{content:"";position:absolute;left:50%;top:calc(50% + var(--guide-y,0px));
-width:var(--guide-w,62%);height:var(--guide-h,180px);transform:translate(-50%,-50%);
-border:1px dotted rgba(236,231,219,.13);border-radius:50%}
-/* slight look-down tilt only (-16deg, not top-down); flat rendering keeps
-   z-index order so back cards never cut through the front row */
-.ring{position:absolute;inset:0;transform:rotateX(-16deg);transform-origin:50% 50%}
-/* sharp, illustration-only cards: name + count live in the plate below */
-.rcard{position:absolute;left:50%;top:50%;width:232px;height:328px;padding:0;
+/* faint gloss pool in the centred series' accent */
+.stage::after{content:"";position:absolute;left:50%;top:calc(50% + var(--floor-y,150px));
+width:min(500px,72%);height:54px;transform:translate(calc(-50% + var(--par-floor,0px)),-6px);pointer-events:none;
+background:radial-gradient(50% 100% at 50% 0%,color-mix(in srgb,var(--accent) 16%,transparent),transparent 72%)}
+.ring{position:absolute;inset:0;z-index:1;transform-origin:50% 46%}
+/* character-select spotlight: a soft accent pool behind the centre
+   card, drifting a little against the flow (parallax) and easing
+   down while the selection is between cards */
+.ring::before{content:"";position:absolute;left:50%;top:46%;width:min(480px,90%);height:82%;
+transform:translate(calc(-50% + var(--par-spot,0px)),-50%);pointer-events:none;
+opacity:var(--spot-op,1);
+background:radial-gradient(46% 46% at 50% 42%,rgba(236,231,219,.10),transparent 70%),
+radial-gradient(58% 58% at 50% 46%,color-mix(in srgb,var(--accent) 24%,transparent),transparent 72%)}
+/* grounding shadow under the centre card, on the floor line */
+.ring::after{content:"";position:absolute;left:50%;top:calc(50% + var(--floor-y,150px));
+width:min(300px,56%);height:36px;transform:translate(-50%,-42%);pointer-events:none;
+background:radial-gradient(50% 100% at 50% 50%,rgba(0,0,0,.62),transparent 72%)}
+.plate,.ring-foot{transition:opacity .3s ease,transform .3s ease}
+/* decide: the camera dollies into the centre card while the plate
+   and foot fall away, then the series page takes over */
+.ring-sec.deciding .stage{cursor:default}
+.ring-sec.deciding .ring{transform:scale(1.58);opacity:.16;
+transition:transform .46s cubic-bezier(.55,0,.85,.36),opacity .46s ease-in}
+.ring-sec.deciding .plate,.ring-sec.deciding .ring-foot{opacity:0;transform:translateY(12px)}
+/* sharp, illustration-only cards: name + count live in the plate below.
+   Card box + stage heights match the main gallery's ring selector
+   (232x315 / 172x234 / 156x213, front scale 1.04 in PROFILE below).
+   Heights are the gallery card heights x cos(16deg): the public ring
+   tilts the whole plane rotateX(-16deg), foreshortening every card,
+   so the flat cover-flow needs the shorter box to match the public
+   front card's apparent size instead of reading taller. Only the
+   side cards sit smaller via the cover-flow depth profile. */
+.rcard{position:absolute;left:50%;top:50%;width:232px;height:315px;padding:0;
 background:#101014;border:1px solid rgba(236,231,219,.16);border-radius:0;overflow:hidden;
-box-shadow:0 24px 48px rgba(0,0,0,.55);cursor:pointer;will-change:transform,filter}
+box-shadow:0 24px 48px rgba(0,0,0,.55);cursor:pointer;will-change:transform,opacity;
+-webkit-box-reflect:below 9px linear-gradient(rgba(255,255,255,.17),transparent 38%)}
 .rcard .rimg{position:absolute;inset:0;display:block;overflow:hidden}
 .rcard .rimg img{width:100%;height:100%;object-fit:cover;transition:transform 1.2s cubic-bezier(.22,1,.36,1);-webkit-user-drag:none}
-.rcard.front{border-color:var(--s-accent,var(--accent));box-shadow:0 32px 68px rgba(0,0,0,.68),0 0 0 1px var(--s-accent,var(--accent))}
+.rcard.front{border-color:var(--s-accent,var(--accent));box-shadow:calc(var(--tx,0)*-20px) calc(36px + var(--ty,0)*-10px) 76px rgba(0,0,0,.72),0 0 0 1px var(--s-accent,var(--accent)),0 0 44px -6px color-mix(in srgb,var(--s-accent,var(--accent)) 42%,transparent)}
 .rcard.front .rimg img{transform:scale(1.06)}
-/* roulette landing: one brief pulse in the series' own accent, then it opens */
+/* roulette landing: one brief pulse in the series' own accent */
 .rcard.landed{animation:landed-glow .62s cubic-bezier(.22,1,.36,1) both}
 @keyframes landed-glow{
  0%{box-shadow:0 32px 68px rgba(0,0,0,.68),0 0 0 1px var(--s-accent,var(--accent)),0 0 0 0 transparent}
  38%{box-shadow:0 32px 68px rgba(0,0,0,.68),0 0 0 2px var(--s-accent,var(--accent)),0 0 30px 2px color-mix(in srgb,var(--s-accent,var(--accent)) 55%,transparent)}
  100%{box-shadow:0 32px 68px rgba(0,0,0,.68),0 0 0 1px var(--s-accent,var(--accent)),0 0 14px 0 color-mix(in srgb,var(--s-accent,var(--accent)) 28%,transparent)}}
 .rcard .shade{position:absolute;inset:0 -2px -2px;background:#050507;opacity:0}
+/* hover tilt sheen: a soft light pool that follows the pointer across
+   the front card while it leans toward the cursor (JS drives --gx/--gy
+   and opacity; side cards keep it at 0) */
+.rcard .glare{position:absolute;inset:0;pointer-events:none;opacity:0;mix-blend-mode:screen;
+background:radial-gradient(430px circle at var(--gx,50%) var(--gy,50%),rgba(236,231,219,.17),rgba(236,231,219,.05) 42%,transparent 68%)}
 /* fixed plate height: long series names (smaller type / two lines) must not
    change the plate height, or everything below jumps while the ring spins */
 .plate{display:flex;align-items:center;justify-content:center;gap:22px;margin-top:2px;padding:0 4px;min-height:90px}
-.plate-arrow{width:48px;height:48px;flex:none;border:1px solid var(--hair);border-radius:0;background:rgba(10,10,13,.5);
+.plate-arrow{width:48px;height:48px;flex:none;display:flex;align-items:center;justify-content:center;border:1px solid var(--hair);border-radius:0;background:rgba(10,10,13,.5);
 font-size:17px;cursor:pointer;color:var(--ink);transition:border-color .25s,background .25s,color .25s,transform .15s;
 -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
 .plate-arrow:hover{border-color:var(--accent);color:var(--accent)}
@@ -1237,7 +1274,7 @@ transition:opacity .45s ease-out,transform .45s cubic-bezier(.22,1,.36,1);transi
  padding-right:max(18px,calc(env(safe-area-inset-right,0px) + 18px))}
  .foot-links{margin-right:-8px}
  .stage{height:min(368px,50vh);min-height:312px}
- .rcard{width:172px;height:244px}
+ .rcard{width:172px;height:234px}
  .plate{gap:12px;min-height:86px}
  .plate-arrow{width:44px;height:44px}
  .ring-foot{gap:14px}
@@ -1301,7 +1338,7 @@ transition:opacity .45s ease-out,transform .45s cubic-bezier(.22,1,.36,1);transi
  body.route-index footer{margin-top:20px}
 }
 @media(max-width:380px){
- .rcard{width:156px;height:222px}
+ .rcard{width:156px;height:213px}
  .stage{min-height:308px}
  .topnav{gap:8px;padding:0 12px}
  .brand{font-size:14px}
@@ -1340,7 +1377,7 @@ color:var(--s-accent,var(--accent));filter:drop-shadow(0 2px 10px rgba(0,0,0,.95
 /* denied tap: short horizontal buzz, like a locked door rattling */
 @keyframes locked-buzz{0%,100%{transform:translateX(0)}15%{transform:translateX(-7px)}30%{transform:translateX(6px)}45%{transform:translateX(-5px)}60%{transform:translateX(4px)}75%{transform:translateX(-2px)}90%{transform:translateX(1px)}}
 .buzz{animation:locked-buzz .5s cubic-bezier(.36,.07,.19,.97) both}
-/* ring cards already carry a JS transform, so their buzz rides the lock mark */
+/* flow cards already carry a JS transform, so their buzz rides the lock mark */
 .rcard.buzz{animation:none}
 .rcard.buzz .lock-mark{animation:locked-buzz .5s cubic-bezier(.36,.07,.19,.97) both}
 @media(prefers-reduced-motion:reduce){.buzz,.rcard.buzz .lock-mark{animation:none}}
@@ -3209,10 +3246,10 @@ function renderIndex(){document.title="39 WORKS — Character Archive";
  app.innerHTML=`<header class="mast"><div class="mast-meta"><div class="en">CHARACTER ARCHIVE</div></div>
  <h1>39 <span>WORKS</span></h1></header>
  <section class="ring-sec" aria-label="Series selector">
- <div class="stage" id="stage" tabindex="0" aria-label="Series selector. Drag, swipe, or use arrow keys to rotate. Press Enter to open."><div class="ring" aria-hidden="true">${SERIES.map((s,i)=>`<div class="rcard${s.locked?" is-locked":""}" data-i="${i}" style="--s-accent:${s.accent}">${s.locked?lockFace("",s):`<span class="rimg"><img src="${A('assets/banners/'+s.id+'.jpg')}" alt="" draggable="false" style="object-position:${s.focus}"></span>`}<span class="shade"></span></div>`).join("")}</div></div>
- <div class="plate"><button type="button" class="plate-arrow" id="ringPrev" aria-label="Previous series">←</button>
+ <div class="stage" id="stage" tabindex="0" aria-label="Series selector. Drag, swipe, scroll sideways, or use arrow keys to browse. Tap the centre card or press Enter to open."><div class="ring" aria-hidden="true">${SERIES.map((s,i)=>`<div class="rcard${s.locked?" is-locked":""}" data-i="${i}" style="--s-accent:${s.accent}">${s.locked?lockFace("",s):`<span class="rimg"><img src="${A('assets/banners/'+s.id+'.jpg')}" alt="" draggable="false" style="object-position:${s.focus}"></span>`}<span class="shade"></span><span class="glare"></span></div>`).join("")}</div></div>
+ <div class="plate"><button type="button" class="plate-arrow" id="ringPrev" aria-label="Previous series"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square" aria-hidden="true" focusable="false"><path d="M14.5 4.5 7 12l7.5 7.5"/></svg></button>
  <a class="plate-link" id="plateLink" href="#series/${SERIES[0].id}"><span class="plate-name" id="plateName">${esc(SERIES[0].name)}</span><span class="plate-sub" id="plateSub"></span></a>
- <button type="button" class="plate-arrow" id="ringNext" aria-label="Next series">→</button></div>
+ <button type="button" class="plate-arrow" id="ringNext" aria-label="Next series"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square" aria-hidden="true" focusable="false"><path d="M9.5 4.5 17 12l-7.5 7.5"/></svg></button></div>
  <div class="ring-foot"><div class="ticks" id="ticks" aria-hidden="true">${SERIES.map(()=>"<span></span>").join("")}</div>
  <button type="button" class="random-series" id="randomSeries" aria-label="Random series roulette" title="Random series"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3" y="3" width="18" height="18"/><circle cx="8" cy="8" r="1.7" fill="currentColor" stroke="none"/><circle cx="16" cy="8" r="1.7" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.7" fill="currentColor" stroke="none"/><circle cx="8" cy="16" r="1.7" fill="currentColor" stroke="none"/><circle cx="16" cy="16" r="1.7" fill="currentColor" stroke="none"/></svg></button></div></section>
  <h2 class="sec award-sec"><button type="button" class="series-toggle" id="contestToggle" aria-expanded="${contestOpen}" aria-controls="contestPanel"><span>Thanks <span class="award-4">4</span> Award</span><span class="series-toggle-meta"><small>CONTEST</small><span class="fold-mark" aria-hidden="true"></span></span></button></h2>
@@ -3885,7 +3922,8 @@ function observeReveals(instant){
   if((instant&&!seriesCard)||!io)el.classList.add("in","done");
   else io.observe(el);});}
 
-/* 3D ring: drag / swipe / arrow keys, inertia + snap, front card opens.
+/* Cover Flow: drag / swipe / wheel / arrow keys, inertia + snap,
+   side card centres, centre card opens.
    Front series drives the whole page theme. */
 const reducedMotion=matchMedia("(prefers-reduced-motion: reduce)");
 /* floating back-to-top: appears only after 600px of scroll, smooth
@@ -3960,45 +3998,57 @@ const syncBackTop=()=>{backTopTick=false;
 addEventListener("scroll",()=>{if(!backTopTick){backTopTick=true;
  requestAnimationFrame(syncBackTop);}},{passive:true});
 syncBackTop();
-let ringRot=0,ringEntered=false;
-function initRing(){
+let flowPos=0,flowEntered=false;
+function initCoverFlow(){
  const stage=document.getElementById("stage");if(!stage)return;
  const cards=[...stage.querySelectorAll(".rcard")];
  const plate=document.getElementById("plateLink"),pName=document.getElementById("plateName"),
        pSub=document.getElementById("plateSub"),ticks=[...document.querySelectorAll("#ticks span")];
- const step=360/SERIES.length;
+ const N=SERIES.length;
  const prevBtn=document.getElementById("ringPrev"),nextBtn=document.getElementById("ringNext"),
        randomBtn=document.getElementById("randomSeries");
- let raf=null,dragging=false,lastX=0,lastT=0,moved=0,vel=0,frontIdx=-1,entering=false,spinning=false,ringTouched=false;
- /* depth profile by steps away from the front (0..6): front keeps its size,
-    neighbours 78%, second 58%, back 40%, with brightness/saturation falling
-    off in step. Interpolated smoothly, so a card grows to 100% as it arrives. */
+ let raf=null,dragging=false,lastX=0,lastT=0,moved=0,vel=0,frontIdx=-1,
+     entering=false,spinning=false,touched=false,busy=false,wheelTimer=null,deciding=false;
+ /* depth profile by cards away from the centre (0..4): only the front
+    card keeps full size; every other card sits well below it (and
+    dimmer) so the front one stands alone. Interpolated smoothly, so
+    a card grows to full size only as it arrives at centre. */
  const PROFILE=[
-  {s:1.04,b:1.00,sat:1.00,blur:0.0,shade:0.00},
-  {s:0.81,b:0.76,sat:0.70,blur:0.4,shade:0.20},
-  {s:0.60,b:0.58,sat:0.50,blur:0.9,shade:0.36},
-  {s:0.50,b:0.46,sat:0.40,blur:1.3,shade:0.46},
-  {s:0.45,b:0.40,sat:0.34,blur:1.6,shade:0.52},
-  {s:0.43,b:0.37,sat:0.30,blur:1.8,shade:0.56},
-  {s:0.42,b:0.35,sat:0.28,blur:2.0,shade:0.58}];
- const profileAt=u=>{const lo=Math.min(6,Math.floor(u)),hi=Math.min(6,lo+1);
+  {s:1.04,b:1.06,sat:1.05,shade:0.00,blur:0.0},
+  {s:0.72,b:0.86,sat:0.84,shade:0.12,blur:0.7},
+  {s:0.64,b:0.70,sat:0.66,shade:0.26,blur:1.5},
+  {s:0.59,b:0.56,sat:0.54,shade:0.40,blur:2.3},
+  {s:0.54,b:0.45,sat:0.44,shade:0.52,blur:3.0}];
+ const profileAt=u=>{const lo=Math.min(4,Math.floor(u)),hi=Math.min(4,lo+1);
   let t=u-lo;t=t*t*(3-2*t);const A=PROFILE[lo],B=PROFILE[hi],mix=k=>A[k]+(B[k]-A[k])*t;
-  return{s:mix("s"),b:mix("b"),sat:mix("sat"),blur:mix("blur"),shade:mix("shade")};};
- const front=()=>((Math.round(-ringRot/step)%SERIES.length)+SERIES.length)%SERIES.length;
- /* idle float: per-card sine offset folded into draw()'s
-    translateY (rotation transform stays JS-owned, no CSS conflict).
-    Amplitude eases to 0 while dragging/spinning/animating and the
-    loop stops off-screen / hidden tab / reduced motion. */
+  return{s:mix("s"),b:mix("b"),sat:mix("sat"),shade:mix("shade"),blur:mix("blur")};};
+ /* flowPos is an unbounded float index; each card's offset wraps to
+    [-N/2,N/2), so the flow loops with no dead ends and far cards
+    (invisible) wrap around behind the stage edge. */
+ const wrapDelta=d=>{d=((d%N)+N)%N;return d>N/2?d-N:d;};
+ const front=()=>((Math.round(flowPos)%N)+N)%N;
  const shades=cards.map(c=>c.querySelector(".shade"));
- let floatAmp=0,floatVisible=true,floatRaf=null,ringBusy=false,floatLast=0;
- const floatOff=i=>{
-  const amp=4+((i*13)%3),period=4+((i*37)%21)/10;
-  return floatAmp*amp*Math.sin(6.28318*(performance.now()/1000/period+i*0.618));};
+ /* layout metrics, re-read only when the stage width changes */
+ let spacing=172,cardW=232,cardH=315,lift=16;
+ const measure=w=>{cardW=cards[0].offsetWidth||cardW;cardH=cards[0].offsetHeight||cardH;
+  lift=w<560?12:16;
+  spacing=w<560?cardW*0.64:Math.min(cardW*0.74,178);
+  stage.style.setProperty("--floor-y",Math.round(cardH/2-lift+2)+"px");};
+ /* idle float: a gentle sine on every card, folded into draw()'s
+    translateY — full amplitude at the centre, easing down with
+    distance so the side cards drift too without upstaging the
+    front one. Each card keeps its own period/phase, so neighbours
+    never bob in sync. Amplitude eases to 0 while dragging /
+    spinning / animating; the loop stops off-screen / hidden tab /
+    reduced motion. */
+ let floatAmp=0,floatVisible=true,floatRaf=null,floatLast=0;
+ const floatOff=(i,a)=>floatAmp*3.2*Math.max(0.45,1-a*0.18)*
+  Math.sin(6.28318*(performance.now()/1000/(4+((i*37)%21)/10)+i*0.618));
  const floatTick=now=>{
   floatRaf=null;
   if(!document.body.contains(stage)||!floatVisible||document.hidden||
      reducedMotion.matches)return;
-  const target=(dragging||spinning||entering||ringBusy)?0:1;
+  const target=(dragging||spinning||entering||busy)?0:1;
   floatAmp+=(target-floatAmp)*0.045;
   if(Math.abs(target-floatAmp)<0.002)floatAmp=target;
   /* ~30fps is plenty for a 4-6s sine; halves phone repaint load */
@@ -4010,20 +4060,86 @@ function initRing(){
   new IntersectionObserver(es=>{floatVisible=es[0].isIntersecting;
    if(floatVisible)floatKick();},{threshold:0.05}).observe(stage);}
  document.addEventListener("visibilitychange",floatKick);
+ /* hover tilt: the front card leans toward the pointer (rotateX/Y
+    folded into draw()'s transform, scaled by centre proximity so a
+    card sheds the lean as it leaves centre), with a sheen tracking
+    the cursor and the drop shadow shifting against the lean.
+    Mouse/pen hover only — never while dragging, spinning, deciding
+    or animating, and never under reduced motion. Targets are set
+    from pointer events; draw() eases the current values toward them
+    on a time constant, so the lean glides and settles back flat
+    when the pointer leaves the card. */
+ const hoverFine=matchMedia("(hover:hover) and (pointer:fine)");
+ const glares=cards.map(c=>c.querySelector(".glare"));
+ let tiltTX=0,tiltTY=0,tiltX=0,tiltY=0,hoverT=0,hoverCur=0,tiltLast=0;
+ const tiltFromEvent=e=>{
+  if(e.pointerType==="touch"||!hoverFine.matches||reducedMotion.matches)return;
+  const r=stage.getBoundingClientRect();
+  const dx=(e.clientX-(r.left+r.width/2))/(cardW*0.52);
+  const dy=(e.clientY-(r.top+r.height/2-lift))/(cardH*0.52);
+  if(Math.abs(dx)<=1&&Math.abs(dy)<=1){tiltTX=dx;tiltTY=dy;hoverT=1;}
+  else{tiltTX=0;tiltTY=0;hoverT=0;}};
+ const tiltReset=()=>{tiltTX=0;tiltTY=0;hoverT=0;};
+ stage.addEventListener("pointermove",e=>{if(!dragging)tiltFromEvent(e);});
+ stage.addEventListener("pointerup",tiltFromEvent);
+ stage.addEventListener("pointerleave",tiltReset);
+ stage.addEventListener("pointerdown",tiltReset);
  function draw(){
-  const w=stage.clientWidth,rx=w<560?w*0.44:Math.min(w*0.36,340),ry=rx*0.32,
-        cy=-Math.min(32,Math.max(14,w*0.045)),f=front();
-  if(draw.w!==w){draw.w=w;
-   stage.style.setProperty("--guide-w",(rx*2).toFixed(0)+"px");
-   stage.style.setProperty("--guide-h",(ry*2*0.96).toFixed(0)+"px");
-   stage.style.setProperty("--guide-y",cy.toFixed(0)+"px");}
+  const w=stage.clientWidth,f=front();
+  if(draw.w!==w){draw.w=w;measure(w);}
+  /* ease the hover tilt toward its target (time-based, so the glide
+     feels the same at float-loop 30fps and animation 60fps) */
+  const nowT=performance.now();
+  const kT=tiltLast?1-Math.exp(-(nowT-tiltLast)/90):1;tiltLast=nowT;
+  const tiltGate=(dragging||spinning||deciding||entering||busy||
+   reducedMotion.matches||!hoverFine.matches)?0:1;
+  tiltX+=((tiltGate?tiltTX:0)-tiltX)*kT;
+  tiltY+=((tiltGate?tiltTY:0)-tiltY)*kT;
+  hoverCur+=((tiltGate?hoverT:0)-hoverCur)*kT;
+  if(Math.abs(tiltX)<0.001)tiltX=0;
+  if(Math.abs(tiltY)<0.001)tiltY=0;
+  if(hoverCur<0.001)hoverCur=0;
+  /* motion parallax: as the selection travels between cards the
+     backdrop, mast ghost, spotlight and floor gloss drift at
+     different rates against / with the flow. Reduced motion: still. */
+  const frac=reducedMotion.matches?0:flowPos-Math.round(flowPos);
+  stage.style.setProperty("--par-spot",(-frac*12).toFixed(1)+"px");
+  stage.style.setProperty("--par-floor",(frac*16).toFixed(1)+"px");
+  stage.style.setProperty("--spot-op",(1-Math.abs(frac)*0.45).toFixed(3));
+  document.documentElement.style.setProperty("--par-mast",(-frac*20).toFixed(1)+"px");
+  bgLayers.forEach(l=>{if(l)l.style.transform=`translateX(${(-frac*26).toFixed(1)}px)`;});
   cards.forEach((card,i)=>{
-   const deg=((ringRot+i*step)%360+360)%360,a=deg*Math.PI/180,sn=Math.sin(a),cs=Math.cos(a);
-   const p=profileAt(Math.min(deg,360-deg)/step);
-   const x=sn*rx,y=cy+cs*ry+floatOff(i),tilt=-sn*34;
-   card.style.transform=`translate(-50%,-50%) translateX(${x.toFixed(1)}px) translateY(${y.toFixed(1)}px) scale(${p.s.toFixed(3)}) rotateY(${tilt.toFixed(1)}deg)`;
-   card.style.zIndex=String(100+Math.round(cs*50));
-   card.style.filter=`saturate(${p.sat.toFixed(2)}) brightness(${p.b.toFixed(2)}) blur(${p.blur.toFixed(2)}px)`;
+   const d=wrapDelta(i-flowPos),a=Math.abs(d),p=profileAt(a);
+   /* horizontal place: full spacing to the first neighbour, then
+      compressed so more of the flow stays in frame */
+   const cx=a<=1?a:1+(a-1)*0.80;
+   const x=Math.sign(d)*cx*spacing;
+   /* side cards angle toward the centre, easing flat as they arrive */
+   const t=Math.min(1,a),rotY=-Math.sign(d)*56*(t*t*(3-2*t));
+   const y=-lift+floatOff(i,a);
+   /* fade out past the stage edge instead of popping at the wrap */
+   const edge=w/2+cardW*0.75;
+   /* fog: distance fades into the ink-black backdrop as well as
+      past the stage edge */
+   const op=Math.max(0,Math.min(1,(edge-Math.abs(x))/(cardW*0.6)))*(1-Math.min(a,4)*0.055);
+   /* hover lean, full at centre and gone one card away */
+   const prox=Math.max(0,1-a),tX=tiltX*prox,tY=tiltY*prox;
+   card.style.transform=`translate(-50%,-50%) translateX(${x.toFixed(1)}px) translateY(${y.toFixed(1)}px) perspective(1000px) rotateX(${(-tY*9).toFixed(2)}deg) rotateY(${(rotY+tX*11).toFixed(2)}deg) scale(${p.s.toFixed(3)})`;
+   if(glares[i]){
+    glares[i].style.opacity=(hoverCur*prox*
+     (0.35+0.65*Math.min(1,Math.hypot(tiltX,tiltY)))).toFixed(3);
+    if(prox>0){
+     glares[i].style.setProperty("--gx",(50+tiltX*46).toFixed(1)+"%");
+     glares[i].style.setProperty("--gy",(50+tiltY*46).toFixed(1)+"%");}}
+   if(i===f){
+    card.style.setProperty("--tx",tX.toFixed(3));
+    card.style.setProperty("--ty",tY.toFixed(3));}
+   card.style.zIndex=String(100-Math.round(a*10));
+   card.style.opacity=op.toFixed(3);
+   card.style.visibility=op<=0.01?"hidden":"visible";
+   card.style.pointerEvents=op<=0.05?"none":"auto";
+   card.style.filter=op<=0.01?"none":
+    `saturate(${p.sat.toFixed(2)}) brightness(${p.b.toFixed(2)})${p.blur>0.05?` blur(${p.blur.toFixed(2)}px)`:""}`;
    shades[i].style.opacity=p.shade.toFixed(3);
    card.classList.toggle("front",i===f);});
   if(f!==frontIdx){const first=frontIdx<0;frontIdx=f;const s=SERIES[f];
@@ -4037,105 +4153,144 @@ function initRing(){
    ticks.forEach((t,i)=>t.classList.toggle("on",i===f));
    setTheme(themeOf(s),"series:"+s.id);
    if(!spinning&&window.updateFootChibi)updateFootChibi(s.id);
-   if(!first&&!entering&&!spinning&&ringTouched)sePlay("rotate");
+   if(!first&&!entering&&!spinning&&touched)sePlay("rotate");
    if(!first&&!entering&&!spinning&&!reducedMotion.matches){plate.classList.remove("swap");void plate.offsetWidth;plate.classList.add("swap");}}}
  function stopAnim(){if(raf)cancelAnimationFrame(raf);raf=null;}
  function animateTo(target,dur,ease,onDone){
-  stopAnim();ringBusy=true;
-  if(reducedMotion.matches||!dur){ringRot=target;draw();entering=false;ringBusy=false;if(onDone)onDone();return;}
-  const from=ringRot,t0=performance.now(),fn=ease||(k=>1-Math.pow(1-k,4));
-  const tick=t=>{if(!document.body.contains(stage)){raf=null;return;}
-   const k=Math.min(1,(t-t0)/dur);
-   ringRot=from+(target-from)*fn(k);draw();
+  stopAnim();busy=true;
+  if(reducedMotion.matches||!dur){flowPos=target;draw();entering=false;busy=false;if(onDone)onDone();return;}
+  const from=flowPos,t0=performance.now(),fn=ease||(k=>1-Math.pow(1-k,4));
+  /* progress from performance.now(), not the rAF timestamp: the two
+     can disagree under throttled/virtualised frames, which would
+     overshoot or stall the ease; clamped either way */
+  const tick=()=>{if(!document.body.contains(stage)){raf=null;return;}
+   const k=Math.max(0,Math.min(1,(performance.now()-t0)/dur));
+   flowPos=from+(target-from)*fn(k);draw();
    if(k<1)raf=requestAnimationFrame(tick);
-   else{raf=null;entering=false;ringBusy=false;ringRot=target;draw();if(onDone)onDone();}};
+   else{raf=null;entering=false;busy=false;flowPos=target;draw();if(onDone)onDone();}};
   raf=requestAnimationFrame(tick);}
- const snap=()=>animateTo(Math.round(ringRot/step)*step,480);
- const stepBy=d=>{if(!spinning){ringTouched=true;sePlay("select");animateTo((Math.round(ringRot/step)+d)*step,480);}};
- /* RANDOM SERIES roulette: uniform draw, launch + long friction decay on the
-    ring itself, brief accent pulse on landing, then open that series.
-    Front-driven theme/plate updates keep running through draw() while it spins. */
+ const snap=(dur=460)=>animateTo(Math.round(flowPos),dur);
+ const stepBy=d=>{if(!spinning&&!deciding){touched=true;sePlay("select");animateTo(Math.round(flowPos)+d,460);}};
+ const centerOn=i=>{const delta=wrapDelta(i-flowPos);
+  if(Math.abs(delta)<0.001)return;
+  touched=true;sePlay("select");animateTo(flowPos+delta,540);};
+ /* decide: dolly into the centre card, then the series page.
+    Locked keeps the buzz and never dollies. Reduced motion (or a
+    navigation away mid-dolly) goes straight / not at all. */
+ const openFront=()=>{if(deciding||spinning)return;const fs=SERIES[front()];
+  if(fs.locked){buzzLocked(cards[front()]);return;}
+  deciding=true;sePlay("confirm");
+  if(reducedMotion.matches){location.hash="#series/"+fs.id;return;}
+  const sec=stage.closest(".ring-sec");if(sec)sec.classList.add("deciding");
+  setTimeout(()=>{if(document.body.contains(stage))location.hash="#series/"+fs.id;},460);};
+ /* RANDOM SERIES roulette: uniform draw from the open series, the flow
+    itself races through a full turn or more with a long friction
+    decay and lands centred on the draw with a brief accent pulse.
+    It stays centred — tap the centre card to open it. */
  function spinRandomSeries(){
-  if(spinning)return;
-  ringTouched=true;sePlay("random");
+  if(spinning||deciding)return;
+  touched=true;sePlay("random");
   spinning=true;entering=false;dragging=false;stage.classList.remove("grabbing");
   const openIdx=SERIES.map((s,i)=>s.locked?-1:i).filter(i=>i>=0);
   const targetIdx=openIdx[Math.floor(Math.random()*openIdx.length)];
   const dir=Math.random()<0.5?1:-1;
-  const base=-targetIdx*step;
-  let delta=((base-ringRot)%360+360)%360;
-  if(dir<0)delta=delta===0?0:delta-360;
-  const target=ringRot+dir*720+delta;
+  const turns=N+Math.floor(Math.random()*6);
+  const k=Math.round((flowPos+dir*turns-targetIdx)/N);
+  const target=targetIdx+k*N;
   cards.forEach(c=>c.classList.remove("landed"));
   stage.classList.add("spinning");stage.setAttribute("aria-busy","true");
   randomBtn.disabled=true;randomBtn.classList.add("spinning");
   prevBtn.disabled=true;nextBtn.disabled=true;
   const accel=0.26;
-  const rouletteEase=k=>k<accel?k*k/accel:accel+2*(k-accel)-Math.pow(k-accel,2)/(1-accel);
-  animateTo(target,2700,rouletteEase,()=>{
+  const rouletteEase=k2=>k2<accel?k2*k2/accel:accel+2*(k2-accel)-Math.pow(k2-accel,2)/(1-accel);
+  animateTo(target,reducedMotion.matches?0:2400,rouletteEase,()=>{
    if(!document.body.contains(stage))return;
+   spinning=false;
+   stage.classList.remove("spinning");stage.removeAttribute("aria-busy");
+   randomBtn.disabled=false;randomBtn.classList.remove("spinning");
+   prevBtn.disabled=false;nextBtn.disabled=false;
+   flowPos=targetIdx;draw();
+   if(window.updateFootChibi)updateFootChibi(SERIES[targetIdx].id);
    const card=cards[targetIdx];
    sePlay("confirm");
-   card.classList.remove("landed");void card.offsetWidth;card.classList.add("landed");
-   setTimeout(()=>{
-    if(!document.body.contains(stage))return;
-    location.hash="#series/"+SERIES[targetIdx].id;
-   },600);});}
+   card.classList.remove("landed");void card.offsetWidth;card.classList.add("landed");});}
  stage.addEventListener("pointerdown",e=>{
-  if(spinning)return;
-  ringTouched=true;
-  dragging=true;moved=0;vel=0;lastX=e.clientX;lastT=performance.now();stopAnim();entering=false;
+  if(spinning||deciding)return;
+  touched=true;
+  dragging=true;moved=0;vel=0;lastX=e.clientX;lastT=performance.now();
+  stopAnim();entering=false;busy=false;
   stage.classList.add("grabbing");
   try{stage.setPointerCapture(e.pointerId);}catch(_){}});
  stage.addEventListener("pointermove",e=>{
   if(!dragging)return;
   const now=performance.now(),dx=e.clientX-lastX,dt=Math.max(1,now-lastT);
   lastX=e.clientX;lastT=now;moved+=Math.abs(dx);
-  ringRot+=dx*0.32;
-  vel=vel*0.65+(dx*0.32/dt)*0.35;
+  flowPos-=dx/spacing;
+  vel=vel*0.65+(-dx/spacing/dt)*0.35;
   draw();});
  const endDrag=e=>{
   if(!dragging)return;dragging=false;stage.classList.remove("grabbing");
   if(moved<7&&e&&e.clientX!=null){
+   /* which card was actually tapped (pointer capture retargets the
+      event to the stage, so hit-test the point instead) */
+   const hit=document.elementFromPoint(e.clientX,e.clientY);
+   const cardEl=hit&&hit.closest?hit.closest(".rcard"):null;
+   if(cardEl&&stage.contains(cardEl)){
+    const i=Number(cardEl.dataset.i);
+    if(Math.abs(wrapDelta(i-flowPos))<0.5)openFront();
+    else centerOn(i);
+    return;}
    const r=stage.getBoundingClientRect(),dx=e.clientX-(r.left+r.width/2);
-   if(Math.abs(dx)<Math.min(130,r.width*0.27)){
-    const fs=SERIES[front()];
-    if(fs.locked)buzzLocked(cards[front()]);
-    else{sePlay("confirm");location.hash="#series/"+fs.id;}}
-   else stepBy(dx>0?-1:1);
+   if(Math.abs(dx)<Math.min(130,r.width*0.27))openFront();
+   else stepBy(dx>0?1:-1);
    return;}
   if(moved>=7){
-   if(Math.abs(vel)>0.12&&!reducedMotion.matches){
-    let v=vel*16;ringBusy=true;
-    const glide=()=>{ringRot+=v;v*=0.93;draw();
-     if(Math.abs(v)>0.35)raf=requestAnimationFrame(glide);else{ringBusy=false;snap();}};
+   if(Math.abs(vel)>0.0012&&!reducedMotion.matches){
+    let v=Math.max(-0.55,Math.min(0.55,vel*16));busy=true;
+    const glide=()=>{if(!document.body.contains(stage)){raf=null;return;}
+     flowPos+=v;v*=0.94;draw();
+     if(Math.abs(v)>0.004)raf=requestAnimationFrame(glide);
+     else{busy=false;snap();}};
     raf=requestAnimationFrame(glide);
    }else snap();}};
  stage.addEventListener("pointerup",endDrag);
  stage.addEventListener("pointercancel",()=>{dragging=false;stage.classList.remove("grabbing");snap();});
- prevBtn.onclick=()=>stepBy(1);
- nextBtn.onclick=()=>stepBy(-1);
+ /* trackpad / wheel: sideways scroll drives the flow and snaps when
+    it settles; vertical scroll still scrolls the page */
+ stage.addEventListener("wheel",e=>{
+  if(spinning||deciding)return;
+  const raw=e.shiftKey?e.deltaY:e.deltaX;
+  if(!e.shiftKey&&Math.abs(e.deltaX)<=Math.abs(e.deltaY))return;
+  e.preventDefault();
+  touched=true;stopAnim();entering=false;busy=false;
+  const unit=e.deltaMode===1?16:e.deltaMode===2?stage.clientWidth:1;
+  flowPos+=Math.max(-140,Math.min(140,raw*unit))/spacing;
+  draw();
+  clearTimeout(wheelTimer);
+  wheelTimer=setTimeout(()=>{if(document.body.contains(stage))snap(reducedMotion.matches?0:420);},130);
+ },{passive:false});
+ prevBtn.onclick=()=>stepBy(-1);
+ nextBtn.onclick=()=>stepBy(1);
  randomBtn.onclick=spinRandomSeries;
  plate.addEventListener("click",e=>{
-  if(spinning){e.preventDefault();return;}
-  if(SERIES[front()].locked){e.preventDefault();buzzLocked(plate);}
-  else sePlay("confirm");});
+  if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||e.button>0)return;
+  e.preventDefault();
+  if(spinning||deciding)return;
+  if(SERIES[front()].locked)buzzLocked(plate);
+  else openFront();});
  stage.addEventListener("keydown",e=>{
-  if(spinning){if(e.key.startsWith("Arrow")||e.key==="Enter")e.preventDefault();return;}
-  if(e.key==="ArrowLeft"){e.preventDefault();stepBy(1);}
-  else if(e.key==="ArrowRight"){e.preventDefault();stepBy(-1);}
-  else if(e.key==="Enter"){
-   const fs=SERIES[front()];
-   if(fs.locked)buzzLocked(cards[front()]);
-   else{sePlay("confirm");location.hash="#series/"+fs.id;}}});
+  if(spinning||deciding){if(e.key.startsWith("Arrow")||e.key==="Enter")e.preventDefault();return;}
+  if(e.key==="ArrowLeft"){e.preventDefault();stepBy(-1);}
+  else if(e.key==="ArrowRight"){e.preventDefault();stepBy(1);}
+  else if(e.key==="Enter")openFront();});
  addEventListener("resize",draw);
  draw();
  floatKick();
- /* entrance spin only, on the first visit to the index; after it
-    settles the ring stays put until the visitor moves it */
- if(!ringEntered){ringEntered=true;
-  if(!reducedMotion.matches){entering=true;const target=ringRot;ringRot-=84;draw();
-   animateTo(target,1150);}}
+ /* entrance slide only, on the first visit to the index; after it
+    settles the flow stays put until the visitor moves it */
+ if(!flowEntered){flowEntered=true;
+  if(!reducedMotion.matches){entering=true;const target=flowPos;flowPos-=2.4;draw();
+   animateTo(target,1050);}}
 }
 let prevRoute=null,prevHash=null;
 function render(){const h=location.hash||"#index";let route="index";
@@ -4156,7 +4311,7 @@ function render(){const h=location.hash||"#index";let route="index";
  document.body.className="route-"+route;
  syncFootOrnament(route);
  /* footer chibi follows the route: INDEX one at random from the
-    whole open pool (ring rotation never re-rolls it; re-entering
+    whole open pool (flow movement never re-rolls it; re-entering
     does), a series page all its members together, a character
     page that character alone, CHARACTERS/RELATIONS off */
  if(window.updateFootChibi)updateFootChibi();
@@ -4171,7 +4326,7 @@ function render(){const h=location.hash||"#index";let route="index";
  if(!stillArrival){void app.offsetWidth;app.classList.add("page-enter");}
  /* a banner-slide arrival swaps RELATIONS / Characters in place, so
     their reveal rise is skipped for that one arrival */
- observeReveals(route==="series"&&stillArrival);initRing();
+ observeReveals(route==="series"&&stillArrival);initCoverFlow();
  /* page-transition SE, restrained: character switch / series
     switch arrivals, and entering or leaving a character page.
     INDEX/CHARACTERS/RELATIONS moves and all continuous zoom or
