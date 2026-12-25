@@ -742,9 +742,8 @@ background:radial-gradient(120% 90% at 50% 0%,color-mix(in srgb,var(--s-accent,v
    page margin. The frame spans main's full width, poster +
    PROFILE sit inside one ruled frame with accent corner ticks, and
    PROFILE becomes a full-height status panel — grid ground, vertical
-   archive label, the fields spread over the panel height (SPECIES
-   anchored low) and a barcode foot — so no dead space is left at
-   the right or below the profile. Phones keep the stacked layout. */
+   archive label, the fields packed at the top as one ruled sheet
+   and a barcode foot. Phones keep the stacked layout. */
 @media(min-width:761px){
  .detail{grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:22px;
  align-items:stretch;padding:18px;border:1px solid var(--hair);
@@ -782,16 +781,10 @@ background:radial-gradient(120% 90% at 50% 0%,color-mix(in srgb,var(--s-accent,v
  writing-mode:vertical-rl;font-family:var(--mono);font-size:9px;
  letter-spacing:.52em;color:var(--faint);pointer-events:none}
  .detail .profile{flex:1;display:flex;flex-direction:column;margin-top:26px;position:relative}
- /* oversized outline 39 watermark filling the panel's middle ground */
- .detail .profile::before{content:"39";position:absolute;right:7%;top:47%;
- transform:translateY(-50%);font-family:var(--poster);font-style:italic;
- font-weight:900;font-size:196px;line-height:1;color:transparent;
- -webkit-text-stroke:1px color-mix(in srgb,var(--accent) 34%,transparent);
- opacity:.55;pointer-events:none}
  .detail .profile>*{position:relative;z-index:1}
  .profile-nums .pfield{padding:22px 0 24px}
- .profile .pfield.wide{margin-top:auto;padding:20px 0 22px;
- border-top:1px solid var(--hair)}
+ /* AGE / HEIGHT / SPECIES stay together at the top of the panel */
+ .profile .pfield.wide{padding:18px 0 20px}
  /* panel foot: archive line + barcode, echoing the poster barcode */
  .detail .info::after{content:"39 WORKS — CHARACTER ARCHIVE";
  position:relative;z-index:1;margin-top:30px;padding:18px 134px 0 0;
